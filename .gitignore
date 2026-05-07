@@ -9,10 +9,10 @@ frontend/dist/
 .env
 .env.local
 
-# Конфиденциальные данные — не публиковать
-schema.js
-*.docx
+#IDE
 .cursor/
+.vscode/
+.idea/
 
 # Legacy-прототипы в корне (предшественники приложения)
 /app.js
@@ -21,3 +21,5 @@ schema.js
 /compare.html
 /index.html
 /styles.css
+schema.js
+*.docx
