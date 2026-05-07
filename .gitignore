@@ -1,0 +1,23 @@
+backend/.venv/
+backend/data/
+backend/**/__pycache__/
+backend/.pytest_cache/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+.env
+.env.local
+
+# Конфиденциальные данные — не публиковать
+schema.js
+*.docx
+.cursor/
+
+# Legacy-прототипы в корне (предшественники приложения)
+/app.js
+/docx-parse.js
+/compare.js
+/compare.html
+/index.html
+/styles.css

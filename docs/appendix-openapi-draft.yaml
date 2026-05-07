@@ -1,0 +1,521 @@
+openapi: 3.0.3
+info:
+  title: Balancing Maps API
+  version: 1.0.0-draft
+  description: |
+    Черновик OpenAPI для FastAPI backend. Базовый путь `/api/v1`.
+servers:
+  - url: /api/v1
+    description: Относительно origin nginx
+
+tags:
+  - name: auth
+  - name: users
+  - name: maps
+  - name: versions
+  - name: moderation
+  - name: validation
+  - name: dictionaries
+  - name: audit
+  - name: import
+
+paths:
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Текущий пользователь, роли и RIS-scope
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /users:
+    get:
+      tags: [users]
+      summary: Список пользователей
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [users]
+      summary: Создать пользователя (ручной режим)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users/{user_id}/scopes:
+    put:
+      tags: [users]
+      summary: Заменить RIS-scope пользователя
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScopesPut"
+      responses:
+        "204":
+          description: No Content
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /maps:
+    get:
+      tags: [maps]
+      summary: Список карт (все RIS при maps:read; query-фильтры опциональны; пагинация cursor-based)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: ris_code
+          schema: { type: string }
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Поиск по FQDN
+        - in: query
+          name: cursor
+          schema: { type: string }
+          description: Opaque cursor для следующей страницы
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/BalancingMapSummary" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [maps]
+      summary: Создать карту
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BalancingMapCreate"
+      responses:
+        "201":
+          description: Created
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /maps/{map_id}:
+    get:
+      tags: [maps]
+      summary: Получить карту
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+      responses:
+        "200":
+          description: OK
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /maps/{map_id}/versions:
+    get:
+      tags: [versions]
+      summary: Список версий
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [versions]
+      summary: Создать новую draft-версию
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+      responses:
+        "201":
+          description: Created
+
+  /maps/{map_id}/versions/{version_id}:
+    get:
+      tags: [versions]
+      summary: Получить версию с content
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags: [versions]
+      summary: Обновить черновик (content)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionPatch"
+      responses:
+        "200":
+          description: OK
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /maps/{map_id}/versions/{version_id}/submit:
+    post:
+      tags: [versions]
+      summary: submit_for_review
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      responses:
+        "204":
+          description: No Content
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /maps/{map_id}/versions/{version_id}/approve:
+    post:
+      tags: [moderation]
+      summary: approve
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      responses:
+        "204":
+          description: No Content
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /maps/{map_id}/versions/{version_id}/reject:
+    post:
+      tags: [moderation]
+      summary: reject
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationComment"
+      responses:
+        "204":
+          description: No Content
+
+  /maps/{map_id}/versions/{version_id}/rework:
+    post:
+      tags: [moderation]
+      summary: send_to_rework
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReworkRequest"
+      responses:
+        "204":
+          description: No Content
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /maps/{map_id}/versions/{version_id}/apply:
+    post:
+      tags: [versions]
+      summary: apply (duty)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyRequest"
+      responses:
+        "204":
+          description: No Content
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /maps/{map_id}/rollback:
+    post:
+      tags: [versions]
+      summary: rollback к предыдущей applied
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RollbackRequest"
+      responses:
+        "204":
+          description: No Content
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /maps/{map_id}/versions/diff:
+    get:
+      tags: [versions]
+      summary: Сравнить две версии
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+
+  /moderation/inbox:
+    get:
+      tags: [moderation]
+      summary: Очередь модератора
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /validation-rules:
+    get:
+      tags: [validation]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [validation]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /dictionaries:
+    get:
+      tags: [dictionaries]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+
+  /dictionaries/{code}/items:
+    get:
+      tags: [dictionaries]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+
+  /audit:
+    get:
+      tags: [audit]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /maps/{map_id}/versions/{version_id}/import/parsed:
+    post:
+      tags: [import]
+      summary: Запись в draft результата парсинга Word (JSON с клиента; .docx на сервер не загружается)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+        - $ref: "#/components/parameters/VersionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Распарсенное содержимое карты + import_report (см. 07-word-import.md)
+      responses:
+        "200":
+          description: OK
+        "413":
+          description: Payload Too Large
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    MapId:
+      in: path
+      name: map_id
+      required: true
+      schema: { type: string, format: uuid }
+    VersionId:
+      in: path
+      name: version_id
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      in: path
+      name: user_id
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: Unauthorized
+    Forbidden:
+      description: Forbidden
+    NotFound:
+      description: Not Found
+    Conflict:
+      description: Conflict
+    ValidationError:
+      description: Validation Error
+
+  schemas:
+    RisCode:
+      type: string
+      pattern: '^\\d+(_\\d+)?$'
+      description: >
+        Код RIS: только цифры или одно подчёркивание между группами цифр (1111, 1111_2, 11111_20).
+        В массиве scope для balancing_admin допускается `*` — валидируется отдельно.
+
+    MeResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, nullable: true }
+            display_name: { type: string }
+            roles:
+              type: array
+              items: { type: string }
+            ris_scope:
+              type: array
+              items: { type: string }
+
+    ScopesPut:
+      type: object
+      required: [ris_codes]
+      properties:
+        ris_codes:
+          type: array
+          items: { type: string }
+
+    BalancingMapSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ris_code: { $ref: "#/components/schemas/RisCode" }
+        fqdn: { type: string }
+        port: { type: integer }
+        current_status: { type: string }
+        deleted_at: { type: string, format: date-time, nullable: true }
+
+    BalancingMapCreate:
+      type: object
+      required: [ris_code, fqdn, port]
+      properties:
+        ris_code: { $ref: "#/components/schemas/RisCode" }
+        fqdn: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+
+    VersionPatch:
+      type: object
+      properties:
+        content:
+          type: object
+          additionalProperties: true
+        schema_version: { type: string }
+
+    ModerationComment:
+      type: object
+      properties:
+        comment: { type: string }
+
+    ReworkRequest:
+      type: object
+      required: [remarks]
+      properties:
+        remarks:
+          type: array
+          items:
+            type: object
+            properties:
+              field_path: { type: string }
+              text: { type: string }
+
+    ApplyRequest:
+      type: object
+      required: [work_ticket]
+      properties:
+        work_ticket:
+          type: string
+          pattern: '^TICKET-[0-9]{10}$'
+
+    RollbackRequest:
+      type: object
+      properties:
+        reason: { type: string }
